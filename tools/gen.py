@@ -2,7 +2,7 @@
 """Generate the GitHub profile image: assets/operator.svg
 
 One Hyprland-style desktop in Catppuccin Mocha: wallpaper + YASB bar + a frosted
-tmux window split into seven panes — AI · Quant · Econ · GTM · Business · Finance · Valuation.
+tmux window split into eight panes — AI · Quant · Econ · GTM · Business · DeFi · Finance · Valuation.
 
 Live parts (refreshed every 6h by .github/workflows/desktop.yml):
   - AI pane    real recent commits      tools/recent_commits.json (written by the Action)
@@ -12,6 +12,8 @@ Live parts (refreshed every 6h by .github/workflows/desktop.yml):
   - Econ pane also: India vs US GDP / CPI / fiscal balance  IMF WEO, cached to tools/macro.json
   - Fin pane   latest 10-K, rotating daily NVDA→MSFT→GOOGL→META→AMZN  SEC EDGAR XBRL,
                cached to tools/fundamentals.json
+  - DeFi pane  TVL, chain mix, stablecoins, DEX volume, Aave USDC vs T-bill   DefiLlama,
+               cached to tools/defi.json
   - Val pane   CAPM → WACC → reverse DCF from live price, 10Y yield and beta
 
 Self-contained SVG, stdlib only. Animations are CSS/SMIL inside the SVG, which
@@ -333,6 +335,45 @@ def backtest(c, fast=50, slow=200, cost=0.001):
     return dict(strat=stats(rs), hold=stats(rh), trades=trades, exposure=held / len(rs), start=slow - 1)
 
 
+# ── DeFi: DefiLlama (free, no key) ─────────────────────────────────────────
+DEFI_POOL = "aa70268e-4b52-42bf-a116-608b370f9501"     # Aave v3 · USDC · Ethereum (DefiLlama yields id)
+CHAIN_ABBR = {"Ethereum": "ETH", "Solana": "SOL", "Tron": "TRON", "Base": "BASE", "BSC": "BSC",
+              "Hyperliquid L1": "HYPE", "Arbitrum": "ARB", "Bitcoin": "BTC", "Polygon": "POL"}
+
+
+def defi():
+    """TVL, chain mix, stablecoin supply, DEX volume, Aave USDC APY; cached to tools/defi.json."""
+    import urllib.request
+    p = os.path.join(HERE, "defi.json")
+
+    def get(url):
+        req = urllib.request.Request(url, headers={"User-Agent": SEC_UA})
+        with urllib.request.urlopen(req, timeout=40) as r:
+            return json.load(r)
+    try:
+        chains = sorted(((c["name"], c.get("tvl") or 0) for c in get("https://api.llama.fi/v2/chains")),
+                        key=lambda x: -x[1])
+        assets = {a["symbol"]: a["circulating"].get("peggedUSD") or 0
+                  for a in get("https://stablecoins.llama.fi/stablecoins?includePrices=false")["peggedAssets"]}
+        out = dict(
+            tvl=[round(x["tvl"]) for x in get("https://api.llama.fi/v2/historicalChainTvl")[-91:]],
+            chains=[[n, round(v)] for n, v in chains[:4]], chains_total=round(sum(v for _, v in chains)),
+            stables=[round(x["totalCirculatingUSD"]["peggedUSD"])
+                     for x in get("https://stablecoins.llama.fi/stablecoincharts/all")[-31:]],
+            usdt=round(assets.get("USDT", 0)), usdc=round(assets.get("USDC", 0)),
+            dex24h=round(get("https://api.llama.fi/overview/dexs?excludeTotalDataChart=true"
+                             "&excludeTotalDataChartBreakdown=true")["total24h"]),
+            aave_usdc=get(f"https://yields.llama.fi/chart/{DEFI_POOL}")["data"][-1]["apy"],
+        )
+        with open(p, "w", encoding="utf-8") as fh:
+            json.dump(out, fh, indent=1)
+        return out
+    except Exception as e:
+        print(f"defi: DefiLlama fetch failed ({e}) — using cache")
+        with open(p, encoding="utf-8") as fh:
+            return json.load(fh)
+
+
 def signals(c):
     """Quant read-out from a close series (needs >= 61 closes)."""
     r = [math.log(b / a) for a, b in zip(c, c[1:])]
@@ -412,9 +453,9 @@ def yasb(W, m, H=56):
         box(rx, txt, fg, bg)
         rx -= 7
     parts.append(T((left_end + rx) / 2, y + 21,
-                   [("AI", "mauve"), (" · ", "overlay"), ("Business", "blue"), (" · ", "overlay"),
+                   [("AI", "mauve"), (" · ", "overlay"), ("Biz", "blue"), (" · ", "overlay"),
                     ("Quant", "yellow"), (" · ", "overlay"), ("Econ", "green"), (" · ", "overlay"),
-                    ("GTM", "peach")], 14, "middle", 600))
+                    ("GTM", "peach"), (" · ", "overlay"), ("DeFi", "teal")], 14, "middle", 600))
     return "".join(parts)
 
 
@@ -558,45 +599,21 @@ def pane_econ(x0, y0, w, m, mac):
 
 def pane_gtm(x0, y0, w):
     out = [pane_title(x0 + 14, y0 + 20, "3:gtm", w - 28)]
-    stages = [("acquire", "blue", "SEO · content · outbound"),
+    stages = [("acquire", "blue", "SEO + content loops"),
               ("activate", "sapphire", "time-to-value < 5 min"),
-              ("retain", "teal", "habit loops · weekly value"),
+              ("retain", "teal", "weekly habit loops"),
               ("monetize", "green", "usage / seat pricing"),
               ("refer", "peach", "product-native virality")]
-    fx = x0 + 14 + 76
+    fx = x0 + 14 + 58
     for i, (name, col, lever) in enumerate(stages):
         y = y0 + 34 + i * 31
-        bw = 152 - i * 20
+        bw = 116 - i * 15
         out.append(f'<rect x="{fx - bw / 2:.1f}" y="{y}" width="{bw}" height="25" rx="5" fill="{C[col]}" '
                    f'fill-opacity="0.9"/>'
-                   + T(fx, y + 17, [(name, "crust")], 12, "middle", 700)
-                   + T(x0 + 174, y + 17, [("▸ ", "overlay"), (lever, "subtext")], 12.5))
+                   + T(fx, y + 17, [(name, "crust")], 11.5, "middle", 700)
+                   + T(x0 + 130, y + 17, [("▸ ", "overlay"), (lever, "subtext")], 12))
     out.append(T(x0 + 14, y0 + 210, [("motion ", "overlay"), ("PLG", "text"), (" + ", "overlay"),
-                                     ("founder-led sales", "text"), (" + ", "overlay"), ("content", "text")]))
-    return "".join(out)
-
-
-def radar(cx, cy, R, axes, now, goal):
-    """5-axis profile: solid = now, dashed (animated) = trajectory. Shape only."""
-    ang = [math.radians(-90 + 72 * i) for i in range(5)]
-    pt = lambda i, r: (cx + R * r * math.cos(ang[i]), cy + R * r * math.sin(ang[i]))
-    poly = lambda vals: " ".join(f"{x:.1f},{y:.1f}" for x, y in (pt(i, v) for i, v in enumerate(vals)))
-    S1 = C["surface1"]
-    out = [f'<polygon points="{poly([k] * 5)}" fill="none" stroke="{S1}"/>' for k in (0.5, 1.0)]
-    out += [f'<line x1="{cx}" y1="{cy}" x2="{pt(i, 1)[0]:.1f}" y2="{pt(i, 1)[1]:.1f}" stroke="{S1}"/>' for i in range(5)]
-    out.append(f'<polygon points="{poly(goal)}" fill="none" stroke="{C["yellow"]}" stroke-width="1.4" '
-               f'stroke-dasharray="4 3" class="traj"/>'
-               f'<polygon points="{poly(now)}" fill="{C["mauve"]}" fill-opacity="0.25" stroke="{C["mauve"]}" '
-               f'stroke-width="2" stroke-linejoin="round"/>')
-    for i, (name, col) in enumerate(axes):
-        x, y = pt(i, now[i])
-        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{C[col]}"/>')
-        x, y = pt(i, 1.22)
-        c = math.cos(ang[i])
-        anchor = "middle" if abs(c) < 0.2 else ("start" if c > 0 else "end")
-        dy = -3 if i == 0 else (11 if math.sin(ang[i]) > 0.5 else 4)
-        out.append(T(x, y + dy, [(name, col)], 11, anchor, 700))
-    out.append(T(cx, cy + R + 34, [("━ now ", "mauve"), ("┅ next", "yellow")], 10.5, "middle"))
+                                     ("founder-led sales", "text")]))
     return "".join(out)
 
 
@@ -604,23 +621,67 @@ def pane_biz(x0, y0, w):
     O = "overlay"
     out = [pane_title(x0 + 14, y0 + 20, "4:biz", w - 28)]
     tree = [
-        [("profit ", "mauve"), ("─┬─ ", O), ("revenue ", "blue"), ("─┬─ ", O), ("users × conv × ARPU", "text")],
-        [("        │           └─ ", O), ("NDR > 110%", "green"), ("  expansion", O)],
-        [("        └─ ", O), ("costs ", "red"), ("───┬─ ", O), ("CAC  → payback < 12 mo", "text")],
-        [("                    └─ ", O), ("COGS → gross margin > 70%", "text")],
+        [("profit ", "mauve"), ("┬ ", O), ("revenue ", "blue"), ("┬ ", O), ("users × conv × ARPU", "text")],
+        [("       │         └ ", O), ("NDR > 110%", "green")],
+        [("       └ ", O), ("costs ", "red"), ("──┬ ", O), ("CAC payback < 12 mo", "text")],
+        [("                 └ ", O), ("gross margin > 70%", "text")],
     ]
     out += [T(x0 + 14, y0 + 44 + i * LH, r) for i, r in enumerate(tree)]
     out += [
-        T(x0 + 14, y0 + 130, [("targets ", O), ("LTV/CAC > 3 · rule of 40 · burn < 1.5×", "text")]),
-        T(x0 + 14, y0 + 149, [("moats   ", O), ("distribution · data · network effects", "text")]),
-        T(x0 + 14, y0 + 168, [("loop    ", O), ("understand", "green"), (" ▸ ", O), ("model", "yellow"), (" ▸ ", O),
-                              ("build", "mauve"), (" ▸ ", O), ("sell", "peach"), (" ▸ ", O), ("scale", "blue")]),
-        T(x0 + 14, y0 + 194, [("# thesis: ", O), ("model the market, then build & sell into it", "teal")]),
+        T(x0 + 14, y0 + 130, [("targets ", O), ("LTV/CAC > 3 · rule of 40", "text")]),
+        T(x0 + 14, y0 + 149, [("moats   ", O), ("data · distribution · network", "text")]),
+        T(x0 + 14, y0 + 168, [("loop    ", O), ("model", "yellow"), (" ▸ ", O), ("build", "mauve"), (" ▸ ", O),
+                              ("sell", "peach"), (" ▸ ", O), ("scale", "blue")]),
+        T(x0 + 14, y0 + 194, [("# thesis: ", O), ("model it, build it, sell it", "teal")]),
     ]
-    # ponytail: self-assessed shape, edit freely — order: AI, BIZ, GTM, ECON, QUANT
-    out.append(radar(x0 + w - 82, y0 + 98, 50,
-                     [("AI", "mauve"), ("BIZ", "blue"), ("GTM", "peach"), ("ECON", "green"), ("QUANT", "yellow")],
-                     now=[0.92, 0.84, 0.80, 0.74, 0.42], goal=[0.92, 0.84, 0.80, 0.82, 0.88]))
+    return "".join(out)
+
+
+def pane_defi(x0, y0, w, d, m):
+    """On-chain economy: TVL trend, chain mix, stablecoin float, DEX volume, DeFi vs T-bill yield."""
+    O = "overlay"
+    tvl, st_ = d["tvl"], d["stables"]
+    a, col = arrow(tvl[-1] / tvl[-31] - 1)
+    out = [pane_title(x0 + 14, y0 + 20, "5:defi", w - 28),
+           T(x0 + 14, y0 + 42, [("DeFi TVL ", "mauve"), (money(tvl[-1]) + " ", "text"), (a, col), (" 30d", O)])]
+    # 90-day TVL area sparkline
+    sx0, sx1, sy0, sy1 = x0 + 14, x0 + w - 14, y0 + 52, y0 + 92
+    lo, hi = min(tvl), max(tvl)
+    X = lambda i: sx0 + (sx1 - sx0) * i / (len(tvl) - 1)
+    Y = lambda v: sy1 - (v - lo) / ((hi - lo) or 1) * (sy1 - sy0)
+    pts = " L".join(f"{X(i):.1f},{Y(v):.1f}" for i, v in enumerate(tvl))
+    out.append(f'<path d="M{sx0},{sy1} L{pts} L{sx1},{sy1} Z" fill="{C["mauve"]}" fill-opacity="0.15"/>'
+               f'<path d="M{pts}" fill="none" stroke="{C["mauve"]}" stroke-width="1.6"/>'
+               + T(sx1, sy0 + 2, [("90d", O)], 10, "end"))
+    # chain mix: one stacked bar, top 4 + rest
+    cols = ["blue", "green", "peach", "teal"]
+    x, bar_y, legend = sx0, y0 + 102, []
+    shares = [(CHAIN_ABBR.get(n, n[:4].upper()), v / d["chains_total"]) for n, v in d["chains"]]
+    for (lab, sh), c in zip(shares + [("rest", 1 - sum(v for _, v in shares))], cols + ["surface1"]):
+        bw = (sx1 - sx0) * sh
+        out.append(f'<rect x="{x:.1f}" y="{bar_y}" width="{max(bw - 1, 0):.1f}" height="10" rx="2" fill="{C[c]}"/>')
+        x += bw
+        if c != "surface1":
+            legend += [(lab + " ", c), (f"{sh * 100:.0f}%  ", "subtext")]
+    out.append(T(x0 + 14, y0 + 128, legend, 11.5))
+    # stablecoins + DEX volume
+    a2, c2 = arrow(st_[-1] / st_[0] - 1)
+    out += [
+        T(x0 + 14, y0 + 152, [("stables ", "subtext"), (money(st_[-1]) + " ", "text"), (a2, c2), (" 30d", O)], 12.5),
+        T(x0 + 14, y0 + 170, [("USDT ", "subtext"), (f"{d['usdt'] / st_[-1] * 100:.0f}%", "text"),
+                              ("  USDC ", "subtext"), (f"{d['usdc'] / st_[-1] * 100:.0f}%", "text"),
+                              ("  DEX 24h ", "subtext"), (money(d["dex24h"]), "text")], 12.5),
+    ]
+    # on-chain dollar yield vs the risk-free T-bill
+    tb = m["y3m"]["c"][-1]
+    spread = d["aave_usdc"] - tb
+    read, rc = (("T-bills beat DeFi", "red") if spread < -0.25 else ("no DeFi premium", "yellow") if spread < 0.25
+                else ("DeFi pays a premium", "green") if spread < 2 else ("rich premium · risk-on", "peach"))
+    out += [
+        T(x0 + 14, y0 + 194, [("Aave USDC ", "subtext"), (f"{d['aave_usdc']:.2f}%", "yellow"),
+                              (" vs T-bill ", "subtext"), (f"{tb:.2f}%", "teal")], 12.5),
+        T(x0 + 14, y0 + 212, [("spread ", "subtext"), (f"{spread:+.2f}pp ", rc), (read, "peach")], 12.5),
+    ]
     return "".join(out)
 
 
@@ -633,7 +694,7 @@ def money(v):
 def pane_fin(x0, y0, w, tk, f):
     """Accounting: income-statement waterfall, A = L + E check, cash conversion."""
     O = "overlay"
-    out = [pane_title(x0 + 14, y0 + 20, "5:fin", w - 28),
+    out = [pane_title(x0 + 14, y0 + 20, "6:fin", w - 28),
            T(x0 + 14, y0 + 42, [(tk + " ", "mauve"), (f"FY{f['fy_end'][:4]} · 10-K · income statement · $B", O)])]
     other = f["ni"] + f["tax"] - f["opinc"]
     items = [("revenue", f["rev"], 1, "blue"), ("cogs", -f["cogs"], 0, None), ("gross", f["gp"], 1, "sapphire"),
@@ -681,7 +742,7 @@ def pane_val(x0, y0, w, tk, v):
     """Corporate finance: CAPM → WACC → reverse DCF, plus a WACC × gT sensitivity grid."""
     O = "overlay"
     a, col = arrow(v["chg"])
-    out = [pane_title(x0 + 14, y0 + 20, "6:val", w - 28),
+    out = [pane_title(x0 + 14, y0 + 20, "7:val", w - 28),
            T(x0 + 14, y0 + 42, [(tk + " ", "mauve"), (f"${v['price']:,.2f} ", "text"), (a, col),
                                 ("  mcap ", "subtext"), (money(v["mcap"]), "text")])]
     p = lambda x: f"{x * 100:.2f}%"
@@ -723,29 +784,30 @@ def pane_val(x0, y0, w, tk, v):
 
 
 # ── compose ─────────────────────────────────────────────────────────────────
-def operator(m, tk, f, mac):
+def operator(m, tk, f, mac, d):
     W, H = 984, 830
     TOP, MID, MID2, BOT = 40, 307, 548, 792   # row starts / end
-    c1, c2, b1, f1 = 328, 656, 400, 492       # column splits: top row, middle row, bottom row
+    c1, c2, f1 = 328, 656, 492                # column splits: top + middle rows, bottom row
     O, S1 = C["overlay"], C["surface1"]
     seps = (f'<line x1="{c1}" y1="{TOP}" x2="{c1}" y2="{MID - 4}" stroke="{O}"/>'
             f'<line x1="{c2}" y1="{TOP}" x2="{c2}" y2="{MID - 4}" stroke="{O}"/>'
             f'<line x1="10" y1="{MID}" x2="{W - 10}" y2="{MID}" stroke="{S1}"/>'
-            f'<line x1="{b1}" y1="{MID + 4}" x2="{b1}" y2="{MID2 - 4}" stroke="{O}"/>'
+            f'<line x1="{c1}" y1="{MID + 4}" x2="{c1}" y2="{MID2 - 4}" stroke="{O}"/>'
+            f'<line x1="{c2}" y1="{MID + 4}" x2="{c2}" y2="{MID2 - 4}" stroke="{O}"/>'
             f'<line x1="10" y1="{MID2}" x2="{W - 10}" y2="{MID2}" stroke="{S1}"/>'
             f'<line x1="{f1}" y1="{MID2 + 4}" x2="{f1}" y2="{BOT}" stroke="{O}"/>')
     sb = H - 30
     status = (f'<rect x="8" y="{sb}" width="{W - 16}" height="24" rx="7" fill="{C["green"]}"/>'
               f'<rect x="8" y="{sb}" width="78" height="24" rx="7" fill="{C["mauve"]}"/>'
               + T(22, sb + 17, [("indra", "crust")], PS, weight=700)
-              + T(100, sb + 17, [("0:ai  1:quant  2:econ  3:gtm  4:biz  5:fin  6:val", "crust")])
+              + T(100, sb + 17, [("0:ai 1:quant 2:econ 3:gtm 4:biz 5:defi 6:fin 7:val", "crust")])
               + T(W - 22, sb + 17, [(f"data {m['asof']}", "crust")], 12, "end"))
     win = (f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="12" fill="{C["base"]}" '
            f'fill-opacity="0.80" stroke="{S1}"/>'
            + titlebar(W, "abhinav@indra-os — tmux: operator")
            + seps
            + pane_ai(0, TOP, c1) + pane_quant(c1, TOP, c2 - c1, m) + pane_econ(c2, TOP, W - c2, m, mac)
-           + pane_gtm(0, MID, b1) + pane_biz(b1, MID, W - b1)
+           + pane_gtm(0, MID, c1) + pane_biz(c1, MID, c2 - c1) + pane_defi(c2, MID, W - c2, d, m)
            + pane_fin(0, MID2, f1, tk, f) + pane_val(f1, MID2, W - f1, tk, valuation(tk, f, m))
            + status)
 
@@ -753,10 +815,9 @@ def operator(m, tk, f, mac):
     W2, H2 = W + 2 * M, M + BARH + GAP + H + M
     css = (f"text{{font-family:{FONT};font-variant-ligatures:none;white-space:pre;}}"
            ".flow{stroke-dasharray:4 4;animation:fl 1.1s linear infinite}@keyframes fl{to{stroke-dashoffset:-16}}"
-           ".traj{animation:tj 6s linear infinite}@keyframes tj{to{stroke-dashoffset:-70}}"
            ".pulse{animation:pl 1.4s ease-in-out infinite}@keyframes pl{50%{opacity:.2}}")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W2}" height="{H2}" viewBox="0 0 {W2} {H2}" role="img">'
-            f'<title>abhinav · AI · Business · Quant · Economics · GTM</title>'
+            f'<title>abhinav · AI · Business · Quant · Economics · GTM · DeFi</title>'
             f'<style>{css}</style>{wallpaper(W2, H2)}'
             f'<g transform="translate({M},{M})">{yasb(W, m)}</g>'
             f'<g transform="translate({M},{M + BARH + GAP})">{win}</g></svg>')
@@ -764,7 +825,7 @@ def operator(m, tk, f, mac):
 
 def main():
     tk, f = fundamentals(*today_company())
-    svg = operator(markets(), tk, f, macro())
+    svg = operator(markets(), tk, f, macro(), defi())
     import xml.dom.minidom
     xml.dom.minidom.parseString(svg)            # ponytail: one self-check — well-formed XML
     p = os.path.join(os.path.dirname(HERE), "assets", "operator.svg")

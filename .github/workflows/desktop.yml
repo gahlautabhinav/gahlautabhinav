@@ -1,8 +1,8 @@
 name: live-desktop
-# Refresh assets/operator.svg: live git log (recent commits) + quant/econ/val panes (market data) + fin pane (SEC filings) + IMF macro.
+# Refresh assets/operator.svg: live git log (recent commits) + quant/econ/val panes (market data) + fin pane (SEC filings) + IMF macro + DeFi (DefiLlama).
 on:
   schedule:
-    - cron: "0 */6 * * *"      # every 6 hours
+    - cron: "23 */6 * * *"     # every 6 hours, off the :00 rush (GitHub delays/drops top-of-hour runs)
   workflow_dispatch:            # run manually from the Actions tab
 
 permissions:
