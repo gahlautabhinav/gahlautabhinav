@@ -2,7 +2,7 @@
 """Generate the GitHub profile image: assets/operator.svg
 
 One Hyprland-style desktop in Catppuccin Mocha: wallpaper + YASB bar + a frosted
-tmux window split into eight panes — AI · Quant · Econ · GTM · Business · DeFi · Finance · Valuation.
+tmux window split into eight panes — AI · Quant · Econ · GTM · Business · Finance · Valuation · On-chain.
 
 Live parts (refreshed every 6h by .github/workflows/desktop.yml):
   - AI pane    real recent commits      tools/recent_commits.json (written by the Action)
@@ -455,7 +455,7 @@ def yasb(W, m, H=56):
     parts.append(T((left_end + rx) / 2, y + 21,
                    [("AI", "mauve"), (" · ", "overlay"), ("Biz", "blue"), (" · ", "overlay"),
                     ("Quant", "yellow"), (" · ", "overlay"), ("Econ", "green"), (" · ", "overlay"),
-                    ("GTM", "peach"), (" · ", "overlay"), ("DeFi", "teal")], 14, "middle", 600))
+                    ("GTM", "peach"), (" · ", "overlay"), ("Chain", "teal")], 14, "middle", 600))
     return "".join(parts)
 
 
@@ -599,21 +599,45 @@ def pane_econ(x0, y0, w, m, mac):
 
 def pane_gtm(x0, y0, w):
     out = [pane_title(x0 + 14, y0 + 20, "3:gtm", w - 28)]
-    stages = [("acquire", "blue", "SEO + content loops"),
+    stages = [("acquire", "blue", "SEO · content · outbound"),
               ("activate", "sapphire", "time-to-value < 5 min"),
-              ("retain", "teal", "weekly habit loops"),
+              ("retain", "teal", "habit loops · weekly value"),
               ("monetize", "green", "usage / seat pricing"),
               ("refer", "peach", "product-native virality")]
-    fx = x0 + 14 + 58
+    fx = x0 + 14 + 76
     for i, (name, col, lever) in enumerate(stages):
         y = y0 + 34 + i * 31
-        bw = 116 - i * 15
+        bw = 152 - i * 20
         out.append(f'<rect x="{fx - bw / 2:.1f}" y="{y}" width="{bw}" height="25" rx="5" fill="{C[col]}" '
                    f'fill-opacity="0.9"/>'
-                   + T(fx, y + 17, [(name, "crust")], 11.5, "middle", 700)
-                   + T(x0 + 130, y + 17, [("▸ ", "overlay"), (lever, "subtext")], 12))
+                   + T(fx, y + 17, [(name, "crust")], 12, "middle", 700)
+                   + T(x0 + 174, y + 17, [("▸ ", "overlay"), (lever, "subtext")], 12.5))
     out.append(T(x0 + 14, y0 + 210, [("motion ", "overlay"), ("PLG", "text"), (" + ", "overlay"),
-                                     ("founder-led sales", "text")]))
+                                     ("founder-led sales", "text"), (" + ", "overlay"), ("content", "text")]))
+    return "".join(out)
+
+
+def radar(cx, cy, R, axes, now, goal):
+    """5-axis profile: solid = now, dashed (animated) = trajectory. Shape only."""
+    ang = [math.radians(-90 + 72 * i) for i in range(5)]
+    pt = lambda i, r: (cx + R * r * math.cos(ang[i]), cy + R * r * math.sin(ang[i]))
+    poly = lambda vals: " ".join(f"{x:.1f},{y:.1f}" for x, y in (pt(i, v) for i, v in enumerate(vals)))
+    S1 = C["surface1"]
+    out = [f'<polygon points="{poly([k] * 5)}" fill="none" stroke="{S1}"/>' for k in (0.5, 1.0)]
+    out += [f'<line x1="{cx}" y1="{cy}" x2="{pt(i, 1)[0]:.1f}" y2="{pt(i, 1)[1]:.1f}" stroke="{S1}"/>' for i in range(5)]
+    out.append(f'<polygon points="{poly(goal)}" fill="none" stroke="{C["yellow"]}" stroke-width="1.4" '
+               f'stroke-dasharray="4 3" class="traj"/>'
+               f'<polygon points="{poly(now)}" fill="{C["mauve"]}" fill-opacity="0.25" stroke="{C["mauve"]}" '
+               f'stroke-width="2" stroke-linejoin="round"/>')
+    for i, (name, col) in enumerate(axes):
+        x, y = pt(i, now[i])
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{C[col]}"/>')
+        x, y = pt(i, 1.22)
+        c = math.cos(ang[i])
+        anchor = "middle" if abs(c) < 0.2 else ("start" if c > 0 else "end")
+        dy = -3 if i == 0 else (11 if math.sin(ang[i]) > 0.5 else 4)
+        out.append(T(x, y + dy, [(name, col)], 11, anchor, 700))
+    out.append(T(cx, cy + R + 34, [("━ now ", "mauve"), ("┅ next", "yellow")], 10.5, "middle"))
     return "".join(out)
 
 
@@ -621,66 +645,85 @@ def pane_biz(x0, y0, w):
     O = "overlay"
     out = [pane_title(x0 + 14, y0 + 20, "4:biz", w - 28)]
     tree = [
-        [("profit ", "mauve"), ("┬ ", O), ("revenue ", "blue"), ("┬ ", O), ("users × conv × ARPU", "text")],
-        [("       │         └ ", O), ("NDR > 110%", "green")],
-        [("       └ ", O), ("costs ", "red"), ("──┬ ", O), ("CAC payback < 12 mo", "text")],
-        [("                 └ ", O), ("gross margin > 70%", "text")],
+        [("profit ", "mauve"), ("─┬─ ", O), ("revenue ", "blue"), ("─┬─ ", O), ("users × conv × ARPU", "text")],
+        [("        │           └─ ", O), ("NDR > 110%", "green"), ("  expansion", O)],
+        [("        └─ ", O), ("costs ", "red"), ("───┬─ ", O), ("CAC  → payback < 12 mo", "text")],
+        [("                    └─ ", O), ("COGS → gross margin > 70%", "text")],
     ]
     out += [T(x0 + 14, y0 + 44 + i * LH, r) for i, r in enumerate(tree)]
     out += [
-        T(x0 + 14, y0 + 130, [("targets ", O), ("LTV/CAC > 3 · rule of 40", "text")]),
-        T(x0 + 14, y0 + 149, [("moats   ", O), ("data · distribution · network", "text")]),
-        T(x0 + 14, y0 + 168, [("loop    ", O), ("model", "yellow"), (" ▸ ", O), ("build", "mauve"), (" ▸ ", O),
-                              ("sell", "peach"), (" ▸ ", O), ("scale", "blue")]),
-        T(x0 + 14, y0 + 194, [("# thesis: ", O), ("model it, build it, sell it", "teal")]),
+        T(x0 + 14, y0 + 130, [("targets ", O), ("LTV/CAC > 3 · rule of 40 · burn < 1.5×", "text")]),
+        T(x0 + 14, y0 + 149, [("moats   ", O), ("distribution · data · network effects", "text")]),
+        T(x0 + 14, y0 + 168, [("loop    ", O), ("understand", "green"), (" ▸ ", O), ("model", "yellow"), (" ▸ ", O),
+                              ("build", "mauve"), (" ▸ ", O), ("sell", "peach"), (" ▸ ", O), ("scale", "blue")]),
+        T(x0 + 14, y0 + 194, [("# thesis: ", O), ("model the market, then build & sell into it", "teal")]),
     ]
+    # ponytail: self-assessed shape, edit freely — order: AI, BIZ, GTM, ECON, QUANT
+    out.append(radar(x0 + w - 82, y0 + 98, 50,
+                     [("AI", "mauve"), ("BIZ", "blue"), ("GTM", "peach"), ("ECON", "green"), ("QUANT", "yellow")],
+                     now=[0.92, 0.84, 0.80, 0.74, 0.42], goal=[0.92, 0.84, 0.80, 0.82, 0.88]))
     return "".join(out)
 
 
 def pane_defi(x0, y0, w, d, m):
-    """On-chain economy: TVL trend, chain mix, stablecoin float, DEX volume, DeFi vs T-bill yield."""
+    """Full-width on-chain strip: TVL trend | chain mix + stablecoins | DeFi yield vs T-bill."""
     O = "overlay"
     tvl, st_ = d["tvl"], d["stables"]
     a, col = arrow(tvl[-1] / tvl[-31] - 1)
-    out = [pane_title(x0 + 14, y0 + 20, "5:defi", w - 28),
-           T(x0 + 14, y0 + 42, [("DeFi TVL ", "mauve"), (money(tvl[-1]) + " ", "text"), (a, col), (" 30d", O)])]
-    # 90-day TVL area sparkline
-    sx0, sx1, sy0, sy1 = x0 + 14, x0 + w - 14, y0 + 52, y0 + 92
+    out = [pane_title(x0 + 14, y0 + 20, "7:onchain", w - 28)]
+
+    # col 1 — TVL + 90d area sparkline
+    c0 = x0 + 14
+    out.append(T(c0, y0 + 42, [("DeFi TVL ", "mauve"), (money(tvl[-1]) + " ", "text"), (a, col), (" 30d", O)]))
+    sx0, sx1, sy0, sy1 = c0, c0 + 290, y0 + 54, y0 + 118
     lo, hi = min(tvl), max(tvl)
     X = lambda i: sx0 + (sx1 - sx0) * i / (len(tvl) - 1)
     Y = lambda v: sy1 - (v - lo) / ((hi - lo) or 1) * (sy1 - sy0)
     pts = " L".join(f"{X(i):.1f},{Y(v):.1f}" for i, v in enumerate(tvl))
     out.append(f'<path d="M{sx0},{sy1} L{pts} L{sx1},{sy1} Z" fill="{C["mauve"]}" fill-opacity="0.15"/>'
-               f'<path d="M{pts}" fill="none" stroke="{C["mauve"]}" stroke-width="1.6"/>'
-               + T(sx1, sy0 + 2, [("90d", O)], 10, "end"))
-    # chain mix: one stacked bar, top 4 + rest
+               f'<path d="M{pts}" fill="none" stroke="{C["mauve"]}" stroke-width="1.8"/>'
+               f'<circle cx="{X(len(tvl) - 1):.1f}" cy="{Y(tvl[-1]):.1f}" r="3.5" fill="{C["mauve"]}" class="pulse"/>'
+               + T(sx0, sy1 + 16, [("90d · DefiLlama", O)], 10.5))
+
+    # col 2 — chain mix bar + stablecoins + DEX volume
+    c1 = x0 + 340
+    bw_all = 290
+    out.append(T(c1, y0 + 42, [("chains ", "mauve"), (f"top 4 = {sum(v for _, v in d['chains']) / d['chains_total'] * 100:.0f}% of TVL", O)]))
     cols = ["blue", "green", "peach", "teal"]
-    x, bar_y, legend = sx0, y0 + 102, []
     shares = [(CHAIN_ABBR.get(n, n[:4].upper()), v / d["chains_total"]) for n, v in d["chains"]]
+    x, legend = c1, []
     for (lab, sh), c in zip(shares + [("rest", 1 - sum(v for _, v in shares))], cols + ["surface1"]):
-        bw = (sx1 - sx0) * sh
-        out.append(f'<rect x="{x:.1f}" y="{bar_y}" width="{max(bw - 1, 0):.1f}" height="10" rx="2" fill="{C[c]}"/>')
+        bw = bw_all * sh
+        out.append(f'<rect x="{x:.1f}" y="{y0 + 52}" width="{max(bw - 1, 0):.1f}" height="12" rx="2" fill="{C[c]}"/>')
         x += bw
         if c != "surface1":
             legend += [(lab + " ", c), (f"{sh * 100:.0f}%  ", "subtext")]
-    out.append(T(x0 + 14, y0 + 128, legend, 11.5))
-    # stablecoins + DEX volume
     a2, c2 = arrow(st_[-1] / st_[0] - 1)
     out += [
-        T(x0 + 14, y0 + 152, [("stables ", "subtext"), (money(st_[-1]) + " ", "text"), (a2, c2), (" 30d", O)], 12.5),
-        T(x0 + 14, y0 + 170, [("USDT ", "subtext"), (f"{d['usdt'] / st_[-1] * 100:.0f}%", "text"),
-                              ("  USDC ", "subtext"), (f"{d['usdc'] / st_[-1] * 100:.0f}%", "text"),
-                              ("  DEX 24h ", "subtext"), (money(d["dex24h"]), "text")], 12.5),
+        T(c1, y0 + 82, legend, 12),
+        T(c1, y0 + 106, [("stablecoins ", "subtext"), (money(st_[-1]) + " ", "text"), (a2, c2), (" 30d", O)], 12.5),
+        T(c1, y0 + 125, [("USDT ", "subtext"), (f"{d['usdt'] / st_[-1] * 100:.0f}%", "text"),
+                         ("  USDC ", "subtext"), (f"{d['usdc'] / st_[-1] * 100:.0f}%", "text"),
+                         ("  DEX 24h ", "subtext"), (money(d["dex24h"]), "text")], 12.5),
     ]
-    # on-chain dollar yield vs the risk-free T-bill
+
+    # col 3 — on-chain dollar yield vs the risk-free T-bill, as two bars
+    c2x = x0 + 664
     tb = m["y3m"]["c"][-1]
-    spread = d["aave_usdc"] - tb
+    ap = d["aave_usdc"]
+    spread = ap - tb
     read, rc = (("T-bills beat DeFi", "red") if spread < -0.25 else ("no DeFi premium", "yellow") if spread < 0.25
                 else ("DeFi pays a premium", "green") if spread < 2 else ("rich premium · risk-on", "peach"))
+    out.append(T(c2x, y0 + 42, [("yield ", "mauve"), ("on-chain $ vs risk-free", O)]))
+    top = max(ap, tb) or 1
+    for i, (lab, v, c) in enumerate((("Aave USDC", ap, "yellow"), ("3M T-bill", tb, "teal"))):
+        y = y0 + 54 + i * 24
+        out.append(T(c2x, y + 13, [(lab, "subtext")], 12)
+                   + f'<rect x="{c2x + 78}" y="{y + 2}" width="{150 * v / top:.1f}" height="14" rx="3" fill="{C[c]}" fill-opacity="0.85"/>'
+                   + T(c2x + 84 + 150 * v / top, y + 13, [(f"{v:.2f}%", c)], 12))
     out += [
-        T(x0 + 14, y0 + 194, [("Aave USDC ", "subtext"), (f"{d['aave_usdc']:.2f}%", "yellow"),
-                              (" vs T-bill ", "subtext"), (f"{tb:.2f}%", "teal")], 12.5),
-        T(x0 + 14, y0 + 212, [("spread ", "subtext"), (f"{spread:+.2f}pp ", rc), (read, "peach")], 12.5),
+        T(c2x, y0 + 116, [("spread ", "subtext"), (f"{spread:+.2f}pp ", rc), (read, "peach")], 12.5),
+        T(c2x, y0 + 134, [("spread = DeFi's risk premium over T-bills", O)], 10),
     ]
     return "".join(out)
 
@@ -694,7 +737,7 @@ def money(v):
 def pane_fin(x0, y0, w, tk, f):
     """Accounting: income-statement waterfall, A = L + E check, cash conversion."""
     O = "overlay"
-    out = [pane_title(x0 + 14, y0 + 20, "6:fin", w - 28),
+    out = [pane_title(x0 + 14, y0 + 20, "5:fin", w - 28),
            T(x0 + 14, y0 + 42, [(tk + " ", "mauve"), (f"FY{f['fy_end'][:4]} · 10-K · income statement · $B", O)])]
     other = f["ni"] + f["tax"] - f["opinc"]
     items = [("revenue", f["rev"], 1, "blue"), ("cogs", -f["cogs"], 0, None), ("gross", f["gp"], 1, "sapphire"),
@@ -742,7 +785,7 @@ def pane_val(x0, y0, w, tk, v):
     """Corporate finance: CAPM → WACC → reverse DCF, plus a WACC × gT sensitivity grid."""
     O = "overlay"
     a, col = arrow(v["chg"])
-    out = [pane_title(x0 + 14, y0 + 20, "7:val", w - 28),
+    out = [pane_title(x0 + 14, y0 + 20, "6:val", w - 28),
            T(x0 + 14, y0 + 42, [(tk + " ", "mauve"), (f"${v['price']:,.2f} ", "text"), (a, col),
                                 ("  mcap ", "subtext"), (money(v["mcap"]), "text")])]
     p = lambda x: f"{x * 100:.2f}%"
@@ -785,39 +828,41 @@ def pane_val(x0, y0, w, tk, v):
 
 # ── compose ─────────────────────────────────────────────────────────────────
 def operator(m, tk, f, mac, d):
-    W, H = 984, 830
-    TOP, MID, MID2, BOT = 40, 307, 548, 792   # row starts / end
-    c1, c2, f1 = 328, 656, 492                # column splits: top + middle rows, bottom row
+    W, H = 984, 988
+    TOP, MID, MID2, MID3, BOT = 40, 307, 548, 792, 950   # row starts / end
+    c1, c2, b1, f1 = 328, 656, 400, 492       # column splits: top row, middle row, fin/val row
     O, S1 = C["overlay"], C["surface1"]
     seps = (f'<line x1="{c1}" y1="{TOP}" x2="{c1}" y2="{MID - 4}" stroke="{O}"/>'
             f'<line x1="{c2}" y1="{TOP}" x2="{c2}" y2="{MID - 4}" stroke="{O}"/>'
             f'<line x1="10" y1="{MID}" x2="{W - 10}" y2="{MID}" stroke="{S1}"/>'
-            f'<line x1="{c1}" y1="{MID + 4}" x2="{c1}" y2="{MID2 - 4}" stroke="{O}"/>'
-            f'<line x1="{c2}" y1="{MID + 4}" x2="{c2}" y2="{MID2 - 4}" stroke="{O}"/>'
+            f'<line x1="{b1}" y1="{MID + 4}" x2="{b1}" y2="{MID2 - 4}" stroke="{O}"/>'
             f'<line x1="10" y1="{MID2}" x2="{W - 10}" y2="{MID2}" stroke="{S1}"/>'
-            f'<line x1="{f1}" y1="{MID2 + 4}" x2="{f1}" y2="{BOT}" stroke="{O}"/>')
+            f'<line x1="{f1}" y1="{MID2 + 4}" x2="{f1}" y2="{MID3 - 4}" stroke="{O}"/>'
+            f'<line x1="10" y1="{MID3}" x2="{W - 10}" y2="{MID3}" stroke="{S1}"/>')
     sb = H - 30
     status = (f'<rect x="8" y="{sb}" width="{W - 16}" height="24" rx="7" fill="{C["green"]}"/>'
               f'<rect x="8" y="{sb}" width="78" height="24" rx="7" fill="{C["mauve"]}"/>'
               + T(22, sb + 17, [("indra", "crust")], PS, weight=700)
-              + T(100, sb + 17, [("0:ai 1:quant 2:econ 3:gtm 4:biz 5:defi 6:fin 7:val", "crust")])
+              + T(100, sb + 17, [("0:ai 1:quant 2:econ 3:gtm 4:biz 5:fin 6:val 7:onchain", "crust")])
               + T(W - 22, sb + 17, [(f"data {m['asof']}", "crust")], 12, "end"))
     win = (f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="12" fill="{C["base"]}" '
            f'fill-opacity="0.80" stroke="{S1}"/>'
            + titlebar(W, "abhinav@indra-os — tmux: operator")
            + seps
            + pane_ai(0, TOP, c1) + pane_quant(c1, TOP, c2 - c1, m) + pane_econ(c2, TOP, W - c2, m, mac)
-           + pane_gtm(0, MID, c1) + pane_biz(c1, MID, c2 - c1) + pane_defi(c2, MID, W - c2, d, m)
+           + pane_gtm(0, MID, b1) + pane_biz(b1, MID, W - b1)
            + pane_fin(0, MID2, f1, tk, f) + pane_val(f1, MID2, W - f1, tk, valuation(tk, f, m))
+           + pane_defi(0, MID3, W, d, m)
            + status)
 
     M, BARH, GAP = 28, 56, 16
     W2, H2 = W + 2 * M, M + BARH + GAP + H + M
     css = (f"text{{font-family:{FONT};font-variant-ligatures:none;white-space:pre;}}"
            ".flow{stroke-dasharray:4 4;animation:fl 1.1s linear infinite}@keyframes fl{to{stroke-dashoffset:-16}}"
+           ".traj{animation:tj 6s linear infinite}@keyframes tj{to{stroke-dashoffset:-70}}"
            ".pulse{animation:pl 1.4s ease-in-out infinite}@keyframes pl{50%{opacity:.2}}")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W2}" height="{H2}" viewBox="0 0 {W2} {H2}" role="img">'
-            f'<title>abhinav · AI · Business · Quant · Economics · GTM · DeFi</title>'
+            f'<title>abhinav · AI · Business · Quant · Economics · GTM · Blockchain</title>'
             f'<style>{css}</style>{wallpaper(W2, H2)}'
             f'<g transform="translate({M},{M})">{yasb(W, m)}</g>'
             f'<g transform="translate({M},{M + BARH + GAP})">{win}</g></svg>')
